@@ -1006,3 +1006,36 @@ def test_winter27_pickles():
     w = np.array([8.0, 0, 0.1, 0.01, 0.22, 0.01])
     for a, b in zip(diff.coefficients(w), diff2.coefficients(w)):
         np.testing.assert_array_equal(a, b)
+
+
+def test_winter27_input_validation():
+    from gala.dynamics.diffusion.cydiffusion import CDiffusionWrapper
+
+    from gala.dynamics.diffusion import ISMDiffusionWinter27
+
+    pot = gp.MilkyWayPotential(version="v2")
+    for kw in [
+        {"amplitude": np.nan},
+        {"J_floor": 0 * u.kpc * u.km / u.s},
+        {"J_floor": 1e-3 * u.kpc},
+        {"n_R": 2},
+    ]:
+        with pytest.raises(ValueError):
+            ISMDiffusionWinter27(pot, **kw)
+
+    lnR, lnLz, zero = np.array([0.0, 1, 2]), np.array([0.0, 0.5, 5]), np.zeros(3)
+    with pytest.raises(ValueError, match="14 parameters"):
+        CDiffusionWrapper().init_winter27(lnR, zero, zero, zero, zero, lnLz, zero)
+
+    # The natural cubic inverse of these nodes reaches ln R_g ~ 2.8 > ln R_max = 2 for
+    # ln L_z ~ 1.5-4.5: those orbits get no kick instead of an out-of-domain GSL abort.
+    wrapper = CDiffusionWrapper()
+    wrapper.init_winter27(lnR, zero, zero, zero, zero, lnLz, np.ones(14))
+    xv = np.zeros((2, 6))
+    xv[:, 0], xv[:, 5] = 1.0, 0.1
+    xv[:, 4] = np.exp([0.25, 3.0])  # L_z = v_phi at R = 1
+    mu, D = wrapper.coefficients(xv)
+    assert np.all(np.isfinite(D))
+    assert np.any(D[0] != 0)
+    assert np.all(mu[1] == 0)
+    assert np.all(D[1] == 0)

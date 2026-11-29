@@ -129,6 +129,12 @@ cdef class CDiffusionWrapper:
     def init_winter27(self, double[::1] lnR, double[::1] lnOmega, double[::1] lnkappa,
                       double[::1] lnnu, double[::1] lnSigma, double[::1] lnLz,
                       double[::1] params):
+        cdef int n = lnR.shape[0]
+        if n < 3 or not (lnOmega.shape[0] == lnkappa.shape[0] == lnnu.shape[0]
+                         == lnSigma.shape[0] == lnLz.shape[0] == n):
+            raise ValueError("The tables need equal lengths of at least 3 points.")
+        if params.shape[0] != 14:
+            raise ValueError(f"Expected 14 parameters, got {params.shape[0]}.")
         self._epi = gala_diffusion_epicyclic_alloc(
             &lnR[0], &lnOmega[0], &lnkappa[0], &lnnu[0], &lnSigma[0], &lnLz[0],
             lnR.shape[0]

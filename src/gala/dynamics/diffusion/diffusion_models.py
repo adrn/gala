@@ -456,12 +456,16 @@ class ISMDiffusionWinter27(DiffusionBase):
             ("lambda_star", lambda_star, 600 * u.pc),
             ("tau_star", tau_star, 70 * u.Myr),
             ("H_gas", H_gas, 200 * u.pc),
+            ("J_floor", J_floor, 1e-3 * u.kpc * u.km / u.s),
         ]:
             ratio = u.Quantity(value).to_value(fiducial.unit)
             if not (np.isscalar(ratio) and np.isfinite(ratio) and ratio > 0):
                 raise ValueError(f"{name} must be a positive scalar Quantity.")
             ratios[name] = ratio / fiducial.value
         tau, lam = ratios["tau_star"], ratios["lambda_star"]
+        amp2 = float(amplitude) ** 2
+        if not np.isfinite(amp2):
+            raise ValueError("amplitude must be finite.")
 
         units = potential.units
         super().__init__(basis="cylindrical", units=units, kick_every=kick_every)
@@ -502,7 +506,7 @@ class ISMDiffusionWinter27(DiffusionBase):
 
         params = np.array(
             [
-                float(amplitude) ** 2,
+                amp2,
                 val(1 * u.kpc * u.km / u.s),
                 val(1 * (u.kpc * u.km / u.s) ** 2 / u.Gyr),
                 val(J_floor),

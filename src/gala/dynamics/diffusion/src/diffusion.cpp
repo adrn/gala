@@ -317,7 +317,9 @@ static int epicyclic_actions(const epicyclic_state *s, const double *x, const do
     double lnLz = log(Lz);
     if (!(lnLz >= s->lnLz_min && lnLz <= s->lnLz_max)) return 0;
 
+    // a cubic spline of the inverse can overshoot the radius table between nodes
     double lnRg = gsl_spline_eval(s->lnRg, lnLz, NULL);
+    if (!(lnRg >= s->lnR_min && lnRg <= s->lnR_max)) return 0;
     double Rg = exp(lnRg);
     double ka = exp(gsl_spline_eval(s->lnkappa, lnRg, NULL));
     double nu = exp(gsl_spline_eval(s->lnnu, lnRg, NULL));
@@ -383,7 +385,7 @@ void ism_diffusion_winter27(double t, double *pars, double *x, double *v,
     const double s2 = exp(2.0 * epi[6]); // (Sigma(R_g) / Sigma_0)^2
 
     const double jR = J[0] / Ju, jz = J[2] / Ju; // dimensionless actions
-    double D_J[3], A_J[3]; // in D_unit and D_unit / J_unit, until scaled below
+    double D_J[3], A_J[3] = {0.0, 0.0, 0.0}; // in D_unit, D_unit / J_unit until scaled
 
     // the thickness of the gas disc suppresses planar forcing of vertically hot orbits
     // (Modak et al. 2026, eq. 48); dlnxi = dln xi / dln nu at fixed J_z, for A_Jphi
