@@ -692,7 +692,7 @@ def _winter27_reference(
     lw = long_wavelength_only
     tt = (tau_star / (70 * u.Myr)).to_value(u.one)
     lr = (lambda_star / (600 * u.pc)).to_value(u.one)
-    c_low, c_mid, c_high = tt * lr**2.3, tt * lr**3.3, tt * lr**5.3
+    c_low, c_mid, c_high, c_vhigh = (tt * lr**p for p in (2.3, 3.3, 5.3, 6.3))
     Hgas = H_gas.to_value(kpc)
     KH = 2 * np.pi / lambda_star.to_value(kpc) * Hgas
     c_h = ((1 + KH) / 3.1) ** -2
@@ -704,9 +704,9 @@ def _winter27_reference(
 
     def planar(Rg_, ka_, nu_):
         kr, rr, s2 = ka_ / 40.0, Rg_ / 8.0, sigma2(Rg_)
-        pre = (1 + 0.71 * KH) ** 2
+        pre = (1 + KH) ** 2
         Jvert = 2 * Jz / (nu_ * Hgas**2)
-        xi = pre / (1 + (pre - 1) * (1 + KH ** (1 / 3) * Jvert**0.75))
+        xi = pre / (1 + (pre - 1) * (1 + 2 / 3 * KH**0.25 * Jvert**0.75))
         return (
             9.3 * J / kr * s2 * c_low * xi / 0.94,
             35.0 * J**-0.5 * kr**0.5 * s2 * c_high * xi / 0.75,
@@ -747,10 +747,10 @@ def _winter27_reference(
     Dphph = g**3 / 4 * D_JRJR / (J * L)
     AvT = (A_Jp - vT * AR - DrvT) / R
 
-    kr, nr, s2 = ka / 40.0, nu / 92.0, sigma2(Rg)
+    kr, nr, s2 = ka / 40.0, nu / 81.0, sigma2(Rg)
     Z_LL = 0.25 * Jz / nr * s2 * c_h * c_low
     Z_LS = 0.30 * Jz * J**-0.5 * kr**0.5 / nr * s2 * c_h * c_mid
-    Z_SS = 0.31 * Jz**-0.5 * J**-0.5 * (nr * kr) ** 0.5 * s2 * c_h * c_high
+    Z_SS = 0.31 * Jz**-0.5 * J**-0.5 * (nr * kr) ** 0.5 * s2 * c_h * c_vhigh
     if lw or Z_LL <= Z_LS:
         D_JzJz, A_Jz = Z_LL, 0.5 * Z_LL / Jz
     elif Z_LS <= Z_SS:
@@ -915,10 +915,10 @@ def test_winter27_round_trip_to_actions():
 
     # the fits' kappa/nu rescaling and planar suppression at R_g = 8 kpc
     kms_kpc = (1 * u.km / u.s / u.kpc).decompose(galactic).value
-    kr, nr = ka / (40 * kms_kpc), nu_Rg / (92 * kms_kpc)
+    kr, nr = ka / (40 * kms_kpc), nu_Rg / (81 * kms_kpc)
     KH, Jvert = 2 * np.pi / 0.6 * 0.2, 2 * jz / (nu_Rg / kms_kpc * 0.2**2)  # k_* H_gas
-    pre = (1 + 0.71 * KH) ** 2
-    uu = KH ** (1 / 3) * Jvert**0.75
+    pre = (1 + KH) ** 2
+    uu = 2 / 3 * KH**0.25 * Jvert**0.75
     xi = pre / (1 + (pre - 1) * (1 + uu))
     c_h = ((1 + KH) / 3.1) ** -2
     sR, sP = xi / 0.94, xi / 0.98
@@ -1024,13 +1024,13 @@ def test_winter27_input_validation():
             ISMDiffusionWinter27(pot, **kw)
 
     lnR, lnLz, zero = np.array([0.0, 1, 2]), np.array([0.0, 0.5, 5]), np.zeros(3)
-    with pytest.raises(ValueError, match="14 parameters"):
+    with pytest.raises(ValueError, match="15 parameters"):
         CDiffusionWrapper().init_winter27(lnR, zero, zero, zero, zero, lnLz, zero)
 
     # The natural cubic inverse of these nodes reaches ln R_g ~ 2.8 > ln R_max = 2 for
     # ln L_z ~ 1.5-4.5: those orbits get no kick instead of an out-of-domain GSL abort.
     wrapper = CDiffusionWrapper()
-    wrapper.init_winter27(lnR, zero, zero, zero, zero, lnLz, np.ones(14))
+    wrapper.init_winter27(lnR, zero, zero, zero, zero, lnLz, np.ones(15))
     xv = np.zeros((2, 6))
     xv[:, 0], xv[:, 5] = 1.0, 0.1
     xv[:, 4] = np.exp([0.25, 3.0])  # L_z = v_phi at R = 1

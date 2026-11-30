@@ -358,12 +358,12 @@ class ISMDiffusionWinter27(DiffusionBase):
        Winter-Granic et al. (2027, Section 3.1):
 
        - by ``kappa(R_g)``, ``nu(R_g)`` and ``R_g`` (relative to 40 km/s/kpc,
-         92 km/s/kpc and 8 kpc) and by ``(Sigma(R_g) / 12 Msun/pc^2)^2``;
+         81 km/s/kpc and 8 kpc) and by ``(Sigma(R_g) / 12 Msun/pc^2)^2``;
        - by ``tau_star / 70 Myr`` and a power of ``lambda_star / 600 pc``: 2.3 in the
-         long-wavelength regime, and 3.3 or 5.3 in the short-wavelength regimes;
+         long-wavelength regime, and 3.3, 5.3 or 6.3 in the short-wavelength regimes;
        - for ``D_JRJR`` and ``D_JphiJphi``, by a planar-suppression factor ``xi`` for
          vertically hot orbits, which depends on ``J_z``, ``nu`` and ``H_gas``
-         (Modak et al. 2026, eq. 48);
+         (Modak et al. 2026, eq. 48, refit in terms of ``H_gas``);
        - for ``D_JzJz``, by ``((1 + 2 pi H_gas / lambda_star) / 3.1)^-2``.
 
        Each coefficient is a broken power law in the actions that is continuous at
@@ -395,8 +395,9 @@ class ISMDiffusionWinter27(DiffusionBase):
     tau_star : `~astropy.units.Quantity`, optional
         Correlation time of the ISM fluctuations at ``lambda_star``. Default 70 Myr.
     H_gas : `~astropy.units.Quantity`, optional
-        Thickness of the gas layer, which sets the planar suppression of vertically
-        hot orbits and the vertical coefficient. Default 200 pc.
+        Thickness of the gas layer ``h = 0.71 H``, where ``H`` is its mass-weighted rms
+        thickness. It sets the planar suppression of vertically hot orbits and the
+        vertical coefficient. Default 200 pc.
     long_wavelength_only : bool, optional
         Always use the long-wavelength (low-action) branches of the fits, as in the
         paper's Gaia-snail and bar-resonance examples. Default False.
@@ -512,13 +513,14 @@ class ISMDiffusionWinter27(DiffusionBase):
                 val(J_floor),
                 float(long_wavelength_only),
                 val(40.0 * u.km / u.s / u.kpc),
-                val(92.0 * u.km / u.s / u.kpc),
+                val(81.0 * u.km / u.s / u.kpc),
                 val(8.0 * u.kpc),
                 val(H_gas),
                 val(2 * np.pi / lambda_star),
                 tau * lam**2.3,
                 tau * lam**3.3,
                 tau * lam**5.3,
+                tau * lam**6.3,
                 ((1 + (2 * np.pi * H_gas / lambda_star).to_value(u.one)) / 3.1) ** -2,
             ]
         )

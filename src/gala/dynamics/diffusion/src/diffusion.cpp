@@ -358,9 +358,9 @@ static int epicyclic_actions(const epicyclic_state *s, const double *x, const do
     in the actions that is continuous at the breaks, i.e. the smaller of its long- and
     short-wavelength branches. Drifts A_i = 1/2 dD_ii/dJ_i, with A_Jphi through R_g.
     pars = [amp2, J_unit, D_unit, J_floor, longwave, kappa_ref, nu_ref, R_ref, H_gas,
-            k_star, c_low, c_mid, c_high, c_h]
+            k_star, c_low, c_mid, c_high, c_vhigh, c_h]
     (all in the integrator's units; D_unit = (kpc km/s)^2/Gyr, J_unit = kpc km/s;
-    c_low/mid/high = (tau/tau_0) (lambda/lambda_0)^(2.3/3.3/5.3),
+    c_low/mid/high/vhigh = (tau/tau_0) (lambda/lambda_0)^(2.3/3.3/5.3/6.3),
     c_h = ((1 + k_star H_gas)/3.1)^-2).
 */
 void ism_diffusion_winter27(double t, double *pars, double *x, double *v,
@@ -373,7 +373,8 @@ void ism_diffusion_winter27(double t, double *pars, double *x, double *v,
     const int longwave = pars[4] != 0.0;
     const double kappa_ref = pars[5], nu_ref = pars[6], R_ref = pars[7];
     const double H_gas = pars[8], k_star = pars[9];
-    const double c_low = pars[10], c_mid = pars[11], c_high = pars[12], c_h = pars[13];
+    const double c_low = pars[10], c_mid = pars[11], c_high = pars[12];
+    const double c_vhigh = pars[13], c_h = pars[14];
 
     double epi[8], J[3], cyl[5];
     if (!epicyclic_actions((const epicyclic_state *)state, x, v, J_floor, epi, J, cyl))
@@ -388,11 +389,12 @@ void ism_diffusion_winter27(double t, double *pars, double *x, double *v,
     double D_J[3], A_J[3] = {0.0, 0.0, 0.0}; // in D_unit, D_unit / J_unit until scaled
 
     // the thickness of the gas disc suppresses planar forcing of vertically hot orbits
-    // (Modak et al. 2026, eq. 48); dlnxi = dln xi / dln nu at fixed J_z, for A_Jphi
+    // (Modak et al. 2026, eq. 48, refit in terms of h = 0.71 H, which is H_gas here);
+    // dlnxi = dln xi / dln nu at fixed J_z, for A_Jphi
     const double KH = k_star * H_gas;
     const double Jv = fmax(2.0 * J[2] / (nu * H_gas * H_gas), 0.0);
-    const double pre = (1.0 + 0.71 * KH) * (1.0 + 0.71 * KH);
-    const double u = cbrt(KH) * pow(Jv, 0.75);
+    const double pre = (1.0 + KH) * (1.0 + KH);
+    const double u = (2.0 / 3.0) * pow(KH, 0.25) * pow(Jv, 0.75);
     const double den = 1.0 + (pre - 1.0) * (1.0 + u);
     const double xi = pre / den, dlnxi = 0.75 * (pre - 1.0) * u / den;
 
@@ -422,7 +424,7 @@ void ism_diffusion_winter27(double t, double *pars, double *x, double *v,
     // Long radial with short vertical wavelength keeps the first branch.
     const double Z_LL = 0.25 * jz / nr * s2 * c_h * c_low;
     const double Z_LS = 0.30 * jz / sqrt(jR) * sqrt(kr) / nr * s2 * c_h * c_mid;
-    const double Z_SS = 0.31 / sqrt(jz * jR) * sqrt(nr * kr) * s2 * c_h * c_high;
+    const double Z_SS = 0.31 / sqrt(jz * jR) * sqrt(nr * kr) * s2 * c_h * c_vhigh;
     if (longwave || Z_LL <= Z_LS) {
         D_J[2] = Z_LL;
         A_J[2] = 0.5 * Z_LL / jz;

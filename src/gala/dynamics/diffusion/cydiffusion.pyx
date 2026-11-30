@@ -133,8 +133,8 @@ cdef class CDiffusionWrapper:
         if n < 3 or not (lnOmega.shape[0] == lnkappa.shape[0] == lnnu.shape[0]
                          == lnSigma.shape[0] == lnLz.shape[0] == n):
             raise ValueError("The tables need equal lengths of at least 3 points.")
-        if params.shape[0] != 14:
-            raise ValueError(f"Expected 14 parameters, got {params.shape[0]}.")
+        if params.shape[0] != 15:
+            raise ValueError(f"Expected 15 parameters, got {params.shape[0]}.")
         self._epi = gala_diffusion_epicyclic_alloc(
             &lnR[0], &lnOmega[0], &lnkappa[0], &lnnu[0], &lnSigma[0], &lnLz[0],
             lnR.shape[0]
