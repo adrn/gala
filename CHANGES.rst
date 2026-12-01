@@ -1,14 +1,25 @@
-1.13.0 (unreleased)
+1.13.0 (2026-12-01)
 ===================
 
-New Features
-------------
+Major New Features
+------------------
+
+- Added a native implementation of the Staeckel Fudge for computing actions, angles, and
+  frequencies in axisymmetric potentials, ``find_actions_staeckel_fudge()``.
 
 - Added ``EinastoPotential`` and ``CoreEinastoPotential`` (Lazar et al. 2020) as
   built-in C potentials (requires GSL).
 
-- Added ``find_actions_staeckel_fudge()``, a native (C++) implementation of the Staeckel
-  Fudge for computing actions, angles, and frequencies in axisymmetric potentials.
+- Added support for stochastic diffusion to orbit integration. ``integrate_orbit()`` has
+  new ``diffusion`` and ``kick_seed`` arguments: a diffusion model from the new
+  ``gala.dynamics.diffusion`` subpackage (``ConstantDiffusion``, or ``GriddedDiffusion``
+  for coefficients that vary over an ``(R, |z|)`` grid) applies an Euler-Maruyama kick
+  to positions and/or velocities during leapfrog integration (requires GSL). See the new
+  "Blurring a phase spiral" tutorial.
+
+
+Other New Features
+------------------
 
 - ``CylSplinePotential`` now supports non-axisymmetric potentials: ``grid_Phi`` can be a
   3D array of azimuthal harmonics with shape ``(2*mmax+1, len(grid_R), len(grid_z))``
@@ -25,13 +36,6 @@ New Features
 
 - ``fast_lyapunov_max()`` now accepts an ``rng`` argument (a ``numpy.random.Generator``)
   for the initial offset vectors, matching ``lyapunov_max()``.
-
-- Added support for stochastic diffusion to orbit integration. ``integrate_orbit()`` has
-  new ``diffusion`` and ``kick_seed`` arguments: a diffusion model from the new
-  ``gala.dynamics.diffusion`` subpackage (``ConstantDiffusion``, or ``GriddedDiffusion``
-  for coefficients that vary over an ``(R, |z|)`` grid) applies an Euler-Maruyama kick
-  to positions and/or velocities during leapfrog integration (requires GSL). See the new
-  "Blurring a phase spiral" tutorial.
 
 - ``MockStreamGenerator.run()`` has new ``diffusion`` and ``kick_seed`` arguments, which
   apply stochastic diffusion kicks to stream particles after they are released (the
