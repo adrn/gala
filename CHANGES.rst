@@ -47,6 +47,9 @@ New Features
 Bug fixes
 ---------
 
+- Fixed ``pole_from_endpoints()`` and ``sph_midpoint()`` to extract Cartesian
+  coordinates of ``coord2`` after transforming it into ``coord1``'s frame.
+
 - Fixed ``TimeInterpolatedPotential`` returning zero energy, gradient, and density
   after being pickled or deep-copied.
 
