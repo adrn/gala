@@ -106,10 +106,23 @@ jobs:
         uses: CodSpeedHQ/action@v5.8.0
         env:
           OMP_NUM_THREADS: 1
+          # Intermittent worker segfaults in Python's GC (since #685) only reproduce
+          # under the CodSpeed runner; debug logging makes it print each process's
+          # valgrind log (with the native stack) when the run fails.
+          CODSPEED_LOG: debug
         with:
           mode: simulation
           run: uv run --no-sync pytest tests/benchmarks -n auto --codspeed --durations=0 -v
           token: ${{ secrets.CODSPEED_TOKEN }}
+
+      - name: Upload the CodSpeed runner and valgrind logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: codspeed-logs
+          path: |
+            /tmp/profile.*.out/*.log
+            ${{ runner.temp }}/profile.*.out/*.log
 
       # Scaling benchmarks: same test files, timed by pytest-benchmark (wall-clock) so
       # we can plot time vs. parameter values. Rendered in docs/benchmarks.rst.
