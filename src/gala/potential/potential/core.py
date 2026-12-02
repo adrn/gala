@@ -1250,9 +1250,7 @@ class PotentialBase(CommonBase, metaclass=abc.ABCMeta):
             if isinstance(self.units, DimensionlessUnitSystem)
             else self.origin * self.units["length"]
         )
-        PotentialBase.__init__(
-            pot, origin=origin, R=self.R, units=units, **parameters
-        )
+        PotentialBase.__init__(pot, origin=origin, R=self.R, units=units, **parameters)
 
         return pot
 

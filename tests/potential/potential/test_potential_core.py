@@ -168,7 +168,9 @@ def test_replace_units_and_replicate_preserve_origin():
     q = [15.0, 1.0, -2.0] * u.kpc
 
     # CPotentialBase.replace_units
-    p_c = HernquistPotential(m=1e11 * u.Msun, c=5.0 * u.kpc, origin=origin, units=galactic)
+    p_c = HernquistPotential(
+        m=1e11 * u.Msun, c=5.0 * u.kpc, origin=origin, units=galactic
+    )
     p_c_pc = p_c.replace_units(usys_pc)
     assert np.allclose(p_c_pc.origin, origin.to_value(u.pc))
     assert u.allclose(
