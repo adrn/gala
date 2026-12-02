@@ -155,6 +155,67 @@ def test_replace_units():
     assert p3.units["length"] == u.kpc
 
 
+def test_replace_units_and_replicate_preserve_origin():
+    from gala.potential import (
+        CCompositePotential,
+        HarmonicOscillatorPotential,
+        HernquistPotential,
+    )
+    from gala.units import galactic
+
+    usys_pc = UnitSystem([u.pc, u.Myr, u.Msun, u.radian])
+    origin = [10.0, -3.0, 2.0] * u.kpc
+    q = [15.0, 1.0, -2.0] * u.kpc
+
+    # CPotentialBase.replace_units
+    p_c = HernquistPotential(m=1e11 * u.Msun, c=5.0 * u.kpc, origin=origin, units=galactic)
+    p_c_pc = p_c.replace_units(usys_pc)
+    assert np.allclose(p_c_pc.origin, origin.to_value(u.pc))
+    assert u.allclose(
+        p_c_pc.energy(q).to(u.km**2 / u.s**2),
+        p_c.energy(q).to(u.km**2 / u.s**2),
+    )
+    assert u.allclose(
+        p_c_pc.gradient(q).to(u.kpc / u.Myr**2),
+        p_c.gradient(q).to(u.kpc / u.Myr**2),
+    )
+
+    # CCompositePotential.replace_units
+    comp = CCompositePotential(halo=p_c)
+    comp_pc = comp.replace_units(usys_pc)
+    assert np.allclose(comp_pc["halo"].origin, origin.to_value(u.pc))
+    assert u.allclose(
+        comp_pc.energy(q).to(u.km**2 / u.s**2),
+        comp.energy(q).to(u.km**2 / u.s**2),
+    )
+
+    # PotentialBase.replace_units (copy=True and copy=False)
+    p_py = HarmonicOscillatorPotential(
+        omega=[0.1, 0.2, 0.3] / u.Myr, origin=origin, units=galactic
+    )
+    p_py_pc = p_py.replace_units(usys_pc, copy=True)
+    assert np.allclose(p_py_pc.origin, origin.to_value(u.pc))
+    assert np.allclose(p_py.origin, origin.to_value(u.kpc))
+
+    p_py_inplace = HarmonicOscillatorPotential(
+        omega=[0.1, 0.2, 0.3] / u.Myr, origin=origin, units=galactic
+    )
+    p_py_inplace.replace_units(usys_pc, copy=False)
+    assert np.allclose(p_py_inplace.origin, origin.to_value(u.pc))
+
+    # PotentialBase.replicate with new units
+    p_c_rep = p_c.replicate(units=usys_pc)
+    assert np.allclose(p_c_rep.origin, origin.to_value(u.pc))
+    assert u.allclose(
+        p_c_rep.energy(q).to(u.km**2 / u.s**2),
+        p_c.energy(q).to(u.km**2 / u.s**2),
+    )
+
+    # Explicit origin override in replicate still works
+    p_c_override = p_c.replicate(units=usys_pc, origin=[5.0, 0.0, 0.0] * u.pc)
+    assert np.allclose(p_c_override.origin, [5.0, 0.0, 0.0])
+
+
 def test_replicate():
     usys = UnitSystem([u.kpc, u.Gyr, u.Msun, u.radian])
     R = np.diag(np.arange(3))
