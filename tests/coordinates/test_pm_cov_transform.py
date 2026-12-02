@@ -165,7 +165,9 @@ def _fd_pm_jacobian(c_in, to_frame, eps=1e-5):
 )
 def test_transform_from_parameterized_and_same_frame(from_frame, to_frame):
     c_icrs = coord.SkyCoord(
-        ra=[123.0, 210.0] * u.deg, dec=[45.0, -20.0] * u.deg, distance=[1.0, 2.0] * u.kpc
+        ra=[123.0, 210.0] * u.deg,
+        dec=[45.0, -20.0] * u.deg,
+        distance=[1.0, 2.0] * u.kpc,
     )
     c_in = c_icrs.transform_to(from_frame)
     cov = np.array(
