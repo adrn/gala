@@ -74,6 +74,9 @@ def get_transform_matrix(from_frame, to_frame):
         matrices.append(M)
         currsys = p
 
+    if not matrices:
+        return np.eye(3)
+
     M = None
     for Mi in reversed(matrices):
         M = Mi if M is None else M @ Mi
@@ -118,7 +121,7 @@ def transform_pm_cov(c, cov, to_frame):
 
     # 3D rotation matrix, to be projected onto the tangent plane
     frame = c.frame if hasattr(c, "frame") else c
-    R = get_transform_matrix(frame.__class__, to_frame)
+    R = get_transform_matrix(frame, to_frame)
 
     # Get input coordinates in the desired frame:
     c_to = c.transform_to(to_frame)
