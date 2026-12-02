@@ -828,14 +828,28 @@ def test_mockstream_leapfrog_nbody_synchronized():
 
     df_lf = FardalStreamDF(gala_modified=False, random_state=np.random.default_rng(7))
     df_dp = FardalStreamDF(gala_modified=False, random_state=np.random.default_rng(7))
-    gen_lf = MockStreamGenerator(df=df_lf, hamiltonian=H_mw, progenitor_potential=prog_pot)
-    gen_dp = MockStreamGenerator(df=df_dp, hamiltonian=H_mw, progenitor_potential=prog_pot)
+    gen_lf = MockStreamGenerator(
+        df=df_lf, hamiltonian=H_mw, progenitor_potential=prog_pot
+    )
+    gen_dp = MockStreamGenerator(
+        df=df_dp, hamiltonian=H_mw, progenitor_potential=prog_pot
+    )
 
     s_lf, p_lf = gen_lf.run(
-        w0_prog, 1e8 * u.Msun, nbody=nbody, dt=-0.5 * u.Myr, n_steps=200, Integrator="leapfrog"
+        w0_prog,
+        1e8 * u.Msun,
+        nbody=nbody,
+        dt=-0.5 * u.Myr,
+        n_steps=200,
+        Integrator="leapfrog",
     )
     s_dp, p_dp = gen_dp.run(
-        w0_prog, 1e8 * u.Msun, nbody=nbody, dt=-0.5 * u.Myr, n_steps=200, Integrator="dop853"
+        w0_prog,
+        1e8 * u.Msun,
+        nbody=nbody,
+        dt=-0.5 * u.Myr,
+        n_steps=200,
+        Integrator="dop853",
     )
 
     prog_diff = np.max(np.abs((p_lf.xyz - p_dp.xyz).to_value(u.kpc)))
