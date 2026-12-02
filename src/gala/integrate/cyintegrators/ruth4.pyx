@@ -157,13 +157,14 @@ cpdef ruth4_integrate_nbody(hamiltonian, double [:, ::1] w0, double[::1] t,
 
     cdef:
         # temporary scalars
-        int i, j, k
+        int i, j, k, s
         int n = w0.shape[0]
         int ndim = w0.shape[1]
         int half_ndim = ndim // 2
 
         int ntimes = len(t)
         double dt = t[1]-t[0]
+        double t_stage
 
          # Integrator coefficients
         double two_13 = 2 ** (1./3.)
@@ -218,15 +219,37 @@ cpdef ruth4_integrate_nbody(hamiltonian, double [:, ::1] w0, double[::1] t,
 
         with nogil:
             for j in range(1, ntimes, 1):
-                for i in range(n):
-                    c_ruth4_step_nbody(
-                        cp, half_ndim, t[j - 1], dt,
-                        c_particle_potentials, &tmp_w[0, 0], nbody, i,
-                        &cs[0], &ds[0],
-                        &tmp_w[i, 0], &grad[0]
-                    )
+                t_stage = t[j - 1]
+                # Synchronize all particles across each Ruth4 kick/drift substage
+                # so mutual N-body forces use simultaneous positions.
+                for s in range(4):
+                    if ds[s] != 0.:
+                        for i in range(n):
+                            for k in range(half_ndim):
+                                grad[k] = 0.
 
-                    if save_all:
+                            c_gradient(cp, 1, t_stage, &tmp_w[i, 0], &grad[0])
+                            c_nbody_gradient_symplectic(
+                                c_particle_potentials, t_stage,
+                                &tmp_w[i, 0], &tmp_w[0, 0], nbody, i, half_ndim,
+                                &grad[0]
+                            )
+
+                            for k in range(half_ndim):
+                                tmp_w[i, half_ndim + k] = (
+                                    tmp_w[i, half_ndim + k] - ds[s] * grad[k] * dt
+                                )
+
+                    for i in range(n):
+                        for k in range(half_ndim):
+                            tmp_w[i, k] = (
+                                tmp_w[i, k] + cs[s] * tmp_w[i, half_ndim + k] * dt
+                            )
+
+                    t_stage += cs[s] * dt
+
+                if save_all:
+                    for i in range(n):
                         for k in range(ndim):
                             all_w[j, i, k] = tmp_w[i, k]
 

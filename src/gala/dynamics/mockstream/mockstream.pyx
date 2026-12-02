@@ -27,7 +27,7 @@ from cpython.exc cimport PyErr_CheckSignals
 from cpython.pycapsule cimport PyCapsule_GetPointer, PyCapsule_IsValid
 
 from ...integrate.cyintegrators.dop853 cimport dop853_step, dop853_helper, Fwrapper_direct_nbody, FcnEqDiff
-from ...integrate.cyintegrators.leapfrog cimport c_init_velocity_nbody, c_leapfrog_step_nbody
+from ...integrate.cyintegrators.leapfrog cimport c_init_velocity_nbody, c_leapfrog_kick_nbody
 from ...integrate.cyintegrators.leapfrog import leapfrog_integrate_nbody
 from ...potential.potential.cpotential cimport CPotentialWrapper, CPotential, c_gradient, c_nbody_gradient_symplectic
 from ...potential.frame.cframe cimport CFrameWrapper, CFrameType
@@ -610,13 +610,20 @@ cpdef mockstream_leapfrog(
             j_last = 0
             with nogil:
                 for j in range(n_steps):
+                    t_j = stream_t1[i] + (j+1)*dt
+                    # Drift all particles before evaluating mutual N-body forces so
+                    # every body and stream particle sees synchronized positions.
+                    for k in range(nbodies + nstream[i]):
+                        for m in range(half_ndim):
+                            w_tmp[k, m] = w_tmp[k, m] + v_jm1_2[k, m] * dt
+
                     for k in range(nbodies + nstream[i]):
                         for m in range(half_ndim):
                             grad[m] = 0.
-                        c_leapfrog_step_nbody(cp, half_ndim, stream_t1[i] + (j+1)*dt, dt,
-                                            c_particle_potentials, &w_tmp[0, 0], nbodies, k,
-                                            &w_tmp[k, 0], &w_tmp[k, half_ndim],
-                                            &v_jm1_2[k, 0], &grad[0])
+                        c_leapfrog_kick_nbody(cp, half_ndim, t_j, dt,
+                                              c_particle_potentials, &w_tmp[0, 0], nbodies, k,
+                                              &w_tmp[k, 0], &w_tmp[k, half_ndim],
+                                              &v_jm1_2[k, 0], &grad[0])
 
                     # stochastic kick of the stream particles at the synchronized state,
                     # as in leapfrog_integrate_hamiltonian (every dk.every steps, and at

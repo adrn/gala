@@ -808,3 +808,37 @@ def test_leapfrog_vs_dop853_consistency(basic_hamiltonian, progenitor_mass):
     # reasonably close (within a few kpc for this short integration)
     diff = np.linalg.norm((prog_w_lf.xyz - prog_w_dop.xyz).to_value(u.kpc))
     assert diff < 1.0  # Should differ by less than 1 kpc for this short integration
+
+
+def test_mockstream_leapfrog_nbody_synchronized():
+    """Leapfrog mockstream with massive perturber + self-gravity must synchronize particles."""
+    from gala.potential import HernquistPotential, MilkyWayPotential, PlummerPotential
+
+    mw = MilkyWayPotential(version="v2")
+    H_mw = Hamiltonian(mw)
+    w0_prog = PhaseSpacePosition(
+        pos=[15.0, 0.0, 0.0] * u.kpc, vel=[0.0, 170.0, 50.0] * u.km / u.s
+    )
+    w0_lmc = PhaseSpacePosition(
+        pos=[10.0, -25.0, -15.0] * u.kpc, vel=[-50.0, -100.0, 150.0] * u.km / u.s
+    )
+    lmc_pot = HernquistPotential(m=1.5e11 * u.Msun, c=15.0 * u.kpc, units=galactic)
+    prog_pot = PlummerPotential(m=1e8 * u.Msun, b=0.2 * u.kpc, units=galactic)
+    nbody = DirectNBody(w0_lmc, particle_potentials=[lmc_pot], external_potential=mw)
+
+    df_lf = FardalStreamDF(gala_modified=False, random_state=np.random.default_rng(7))
+    df_dp = FardalStreamDF(gala_modified=False, random_state=np.random.default_rng(7))
+    gen_lf = MockStreamGenerator(df=df_lf, hamiltonian=H_mw, progenitor_potential=prog_pot)
+    gen_dp = MockStreamGenerator(df=df_dp, hamiltonian=H_mw, progenitor_potential=prog_pot)
+
+    s_lf, p_lf = gen_lf.run(
+        w0_prog, 1e8 * u.Msun, nbody=nbody, dt=-0.5 * u.Myr, n_steps=200, Integrator="leapfrog"
+    )
+    s_dp, p_dp = gen_dp.run(
+        w0_prog, 1e8 * u.Msun, nbody=nbody, dt=-0.5 * u.Myr, n_steps=200, Integrator="dop853"
+    )
+
+    prog_diff = np.max(np.abs((p_lf.xyz - p_dp.xyz).to_value(u.kpc)))
+    stream_diff = np.max(np.abs((s_lf.xyz - s_dp.xyz).to_value(u.kpc)))
+    assert prog_diff < 1e-3
+    assert stream_diff < 2e-3
