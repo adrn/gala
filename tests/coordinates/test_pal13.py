@@ -21,9 +21,13 @@ def test_pal13_roundtrip_icrs():
 
     # R from Shipp et al. (2020) is given to 8 decimal places (R @ R.T == I to ~1e-8)
     assert np.all(c_icrs.separation(c_back) < 0.01 * u.arcsec)
-    assert u.allclose(c_icrs.pm_ra_cosdec, c_back.pm_ra_cosdec, atol=1e-5 * u.mas / u.yr)
+    assert u.allclose(
+        c_icrs.pm_ra_cosdec, c_back.pm_ra_cosdec, atol=1e-5 * u.mas / u.yr
+    )
     assert u.allclose(c_icrs.pm_dec, c_back.pm_dec, atol=1e-5 * u.mas / u.yr)
-    assert u.allclose(c_icrs.radial_velocity, c_back.radial_velocity, atol=1e-5 * u.km / u.s)
+    assert u.allclose(
+        c_icrs.radial_velocity, c_back.radial_velocity, atol=1e-5 * u.km / u.s
+    )
 
 
 def test_pal13_origin_to_icrs():
