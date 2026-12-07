@@ -103,7 +103,7 @@ jobs:
 
       - name: Run the benchmarks
         if: github.ref_type != 'tag'
-        uses: CodSpeedHQ/action@v5.8.0
+        uses: CodSpeedHQ/action@v5.8.1
         env:
           OMP_NUM_THREADS: 1
           # Intermittent worker segfaults in Python's GC (since #685) only reproduce
