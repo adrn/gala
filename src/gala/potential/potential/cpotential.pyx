@@ -439,6 +439,12 @@ class CPotentialBase(PotentialBase):
             k: v for k, v in self.parameters.items() if k not in self.parameter_is_default
         }
 
+        origin = (
+            self.origin
+            if isinstance(self.units, DimensionlessUnitSystem)
+            else self.origin * self.units["length"]
+        )
+
         return self.__class__(**parameters, units=units,
-                              R=self.R, origin=self.origin,
+                              R=self.R, origin=origin,
                               )
