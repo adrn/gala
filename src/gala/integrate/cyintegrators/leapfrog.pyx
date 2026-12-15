@@ -209,6 +209,23 @@ cdef void c_init_velocity_nbody(
         v_jm1_2[k] = v_jm1[k] - grad[k] * dt/2.  # acceleration is minus gradient
 
 
+cdef void c_leapfrog_kick_nbody(
+    CPotential *p, int half_ndim, double t, double dt,
+    CPotential **pots, double *x_nbody_jm1, int nbody, int nbody_i,
+    double *x_jm1, double *v_jm1, double *v_jm1_2, double *grad
+) nogil:
+    cdef int k
+
+    c_gradient(p, 1, t, x_jm1, grad)  # compute gradient at synchronized position
+    c_nbody_gradient_symplectic(pots, t, x_jm1, x_nbody_jm1, nbody, nbody_i, half_ndim, grad)
+
+    # step velocity forward by half step, aligned w/ position, then
+    #   finish the full step to leapfrog over position
+    for k in range(half_ndim):
+        v_jm1[k] = v_jm1_2[k] - grad[k] * dt/2.
+        v_jm1_2[k] = v_jm1_2[k] - grad[k] * dt
+
+
 cdef void c_leapfrog_step_nbody(
     CPotential *p, int half_ndim, double t, double dt,
     CPotential **pots, double *x_nbody_jm1, int nbody, int nbody_i,
@@ -220,14 +237,10 @@ cdef void c_leapfrog_step_nbody(
     for k in range(half_ndim):
         x_jm1[k] = x_jm1[k] + v_jm1_2[k] * dt
 
-    c_gradient(p, 1, t, x_jm1, grad)  # compute gradient at new position
-    c_nbody_gradient_symplectic(pots, t, x_jm1, x_nbody_jm1, nbody, nbody_i, half_ndim, grad)
-
-    # step velocity forward by half step, aligned w/ position, then
-    #   finish the full step to leapfrog over position
-    for k in range(half_ndim):
-        v_jm1[k] = v_jm1_2[k] - grad[k] * dt/2.
-        v_jm1_2[k] = v_jm1_2[k] - grad[k] * dt
+    c_leapfrog_kick_nbody(
+        p, half_ndim, t, dt, pots, x_nbody_jm1, nbody, nbody_i,
+        x_jm1, v_jm1, v_jm1_2, grad
+    )
 
 
 cpdef leapfrog_integrate_nbody(hamiltonian, double [:, ::1] w0, double[::1] t,
@@ -305,15 +318,21 @@ cpdef leapfrog_integrate_nbody(hamiltonian, double [:, ::1] w0, double[::1] t,
                                     &v_jm1_2[i, 0], &grad[0])
 
             for j in range(1, ntimes, 1):
+                # Drift all particles before evaluating mutual N-body forces so
+                # every particle sees synchronized positions at t[j].
+                for i in range(n):
+                    for k in range(half_ndim):
+                        tmp_w[i, k] = tmp_w[i, k] + v_jm1_2[i, k] * dt
+
                 for i in range(n):
                     for k in range(half_ndim):
                         grad[k] = 0.
 
-                    c_leapfrog_step_nbody(cp, half_ndim, t[j], dt,
-                                        c_particle_potentials, &tmp_w[0, 0], nbody, i,
-                                        &tmp_w[i, 0], &tmp_w[i, half_ndim],
-                                        &v_jm1_2[i, 0],
-                                        &grad[0])
+                    c_leapfrog_kick_nbody(cp, half_ndim, t[j], dt,
+                                          c_particle_potentials, &tmp_w[0, 0], nbody, i,
+                                          &tmp_w[i, 0], &tmp_w[i, half_ndim],
+                                          &v_jm1_2[i, 0],
+                                          &grad[0])
 
                     if save_all:
                         for k in range(ndim):
