@@ -7,6 +7,10 @@ New Features
 Bug Fixes
 ---------
 
+- Comparing two ``UnitSystem`` objects now returns ``False`` instead of raising
+  ``UnitConversionError`` when one system has a unit that the other can't express in its
+  core units (for example, a temperature).
+
 API Changes
 -----------
 

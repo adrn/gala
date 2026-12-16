@@ -193,11 +193,15 @@ class UnitSystem:
         return f"<{self.__str__()}>"
 
     def __eq__(self, other):
-        for k in self._registry:
-            if not self[k] == other[k]:
-                return False
+        try:
+            for k in self._registry:
+                if not self[k] == other[k]:
+                    return False
 
-        return all(self[k] == other[k] for k in other._registry)
+            return all(self[k] == other[k] for k in other._registry)
+        except u.UnitConversionError:
+            # one system has a unit that the other can't express in its core units
+            return False
 
     def __ne__(self, other):
         return not self.__eq__(other)
