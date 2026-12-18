@@ -7,6 +7,8 @@ New Features
 Bug Fixes
 ---------
 
+- Fixed UnitSystem equality comparisons for unit systems with different physical types.
+
 API Changes
 -----------
 
