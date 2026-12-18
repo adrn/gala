@@ -102,6 +102,14 @@ def test_compare():
     assert usys3 != usys1
 
 
+def test_compare_different_physical_types():
+    usys1 = UnitSystem(u.kpc, u.Myr, u.Msun, u.radian, u.km / u.s)
+    usys2 = UnitSystem(u.kpc, u.Myr, u.Msun, u.radian, u.K)
+
+    assert usys1 != usys2
+    assert usys2 != usys1
+
+
 def test_pickle(tmpdir):
     usys = UnitSystem(u.kpc, u.Myr, u.radian, u.Msun)
 
