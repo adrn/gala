@@ -193,11 +193,10 @@ class UnitSystem:
         return f"<{self.__str__()}>"
 
     def __eq__(self, other):
-        for k in self._registry:
-            if not self[k] == other[k]:
-                return False
+        if self._registry.keys() != other._registry.keys():
+            return False
 
-        return all(self[k] == other[k] for k in other._registry)
+        return all(self[k] == other[k] for k in self._registry)
 
     def __ne__(self, other):
         return not self.__eq__(other)
