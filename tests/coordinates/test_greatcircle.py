@@ -191,6 +191,42 @@ def test_sph_midpoint():
     assert u.allclose(midpt.dec, 45 * u.deg)
 
 
+def test_endpoints_different_frames():
+    c1_icrs = coord.SkyCoord(ra=10 * u.deg, dec=20 * u.deg, frame="icrs")
+    c2_icrs = coord.SkyCoord(ra=80 * u.deg, dec=50 * u.deg, frame="icrs")
+    c1_gal = c1_icrs.galactic
+    c2_gal = c2_icrs.galactic
+
+    pole_ref = pole_from_endpoints(c1_icrs, c2_icrs)
+    pole_mixed = pole_from_endpoints(c1_icrs, c2_gal)
+    assert u.allclose(pole_mixed.separation(pole_ref), 0 * u.deg, atol=1e-10 * u.deg)
+
+    pole_gal_ref = pole_from_endpoints(c1_gal, c2_gal)
+    pole_gal_mixed = pole_from_endpoints(c1_gal, c2_icrs)
+    assert u.allclose(
+        pole_gal_mixed.separation(pole_gal_ref), 0 * u.deg, atol=1e-10 * u.deg
+    )
+
+    mid_ref = sph_midpoint(c1_icrs, c2_icrs)
+    mid_mixed = sph_midpoint(c1_icrs, c2_gal)
+    assert u.allclose(mid_mixed.separation(mid_ref), 0 * u.deg, atol=1e-10 * u.deg)
+
+    mid_gal_ref = sph_midpoint(c1_gal, c2_gal)
+    mid_gal_mixed = sph_midpoint(c1_gal, c2_icrs)
+    assert u.allclose(
+        mid_gal_mixed.separation(mid_gal_ref), 0 * u.deg, atol=1e-10 * u.deg
+    )
+
+    fr_ref = GreatCircleICRSFrame.from_endpoints(c1_icrs, c2_icrs)
+    fr_mixed = GreatCircleICRSFrame.from_endpoints(c1_icrs, c2_gal)
+    assert u.allclose(
+        fr_mixed.pole.separation(fr_ref.pole), 0 * u.deg, atol=1e-10 * u.deg
+    )
+    assert u.allclose(
+        fr_mixed.origin.separation(fr_ref.origin), 0 * u.deg, atol=1e-10 * u.deg
+    )
+
+
 def test_init_from_R(rng):
     from gala.coordinates.gd1 import GD1Koposov10
     from gala.coordinates.gd1 import R as gd1_R
