@@ -56,6 +56,7 @@ class SphericalSplineTestBase(PotentialTestBase):
     sympy_density = False
     check_finite_at_origin = False
     skip_density = True
+    skip_hessian = True  # TODO: implement
 
     def setup_method(self):
         self.potential = _make_potential(self._spline_type)

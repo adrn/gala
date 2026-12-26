@@ -303,3 +303,15 @@ def test_staeckel_fudge_delta_median_over_orbit_only(n_orbits):
         get_staeckel_fudge_delta(pot, PhaseSpacePosition(orbit.pos, orbit.vel)),
         expected,
     )
+
+
+def test_staeckel_fudge_delta_missing_hessian():
+    """The focal length depends on the Hessian, so it must exist for every component"""
+    disk = gp.MiyamotoNagaiPotential(m=6e10, a=3.0, b=0.3, units=galactic)
+    halo = gp.BurkertPotential(rho=1e7, r0=15.0, units=galactic)
+    w = PhaseSpacePosition(
+        pos=[8.0, 0.0, 1.0] * u.kpc, vel=[10.0, 200.0, 10.0] * u.km / u.s
+    )
+
+    with pytest.raises(NotImplementedError):
+        get_staeckel_fudge_delta(disk + halo, w)

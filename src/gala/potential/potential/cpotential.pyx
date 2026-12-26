@@ -172,12 +172,26 @@ cdef class CPotentialWrapper:
 
         return np.array(grad, copy=False)
 
+    def _has_hessian(self):
+        """Whether every component has an implemented Hessian function."""
+        cdef int i
+        for i in range(self.cpotential.n_components):
+            if self.cpotential.hessian[i] == <hessianfunc>(nan_hessian):
+                return False
+        return True
+
     cpdef hessian(self, double[:, ::1] q, double[::1] t):
         """
         CAUTION: Interpretation of axes is different here! We need the
         arrays to be C ordered and easy to iterate over, so here the
         axes are (norbits, ndim).
         """
+        if not self._has_hessian():
+            raise NotImplementedError(
+                "This potential, or a component of this composite potential, has no "
+                "implemented Hessian."
+            )
+
         cdef int n, ndim, i
         n, ndim = _validate_pos_arr(q)
 

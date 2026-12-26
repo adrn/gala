@@ -708,6 +708,48 @@ class TestBurkert(PotentialTestBase):
         assert abs(rho - rho_check) / rho_check < 0.01
 
 
+def _missing_hessian_potentials():
+    pots = {
+        name: CANONICAL[name]
+        for name in [
+            "BurkertPotential",
+            "KuzminPotential",
+            "LeeSutoTriaxialNFWPotential",
+            "MultipolePotential",
+        ]
+        if CANONICAL[name] is not None
+    }
+    if GSL_ENABLED:
+        coeff = np.ones((1, 1, 1))
+        r = np.geomspace(0.1, 100.0, 16)
+        pots["SCFPotential"] = p.SCFPotential(
+            m=1e10, r_s=10.0, Snlm=coeff, Tnlm=0 * coeff, units=galactic
+        )
+        pots["SphericalSplinePotential"] = p.SphericalSplinePotential(
+            r_knots=r, spline_values=-1.0 / (1.0 + r), units=galactic
+        )
+        pots["TimeInterpolatedPotential"] = p.TimeInterpolatedPotential(
+            p.BurkertPotential,
+            np.linspace(0.0, 10.0, 5),
+            rho=1e7,
+            r0=np.linspace(10.0, 12.0, 5),
+            units=galactic,
+        )
+    return pots
+
+
+@pytest.mark.parametrize("Composite", [None, CompositePotential, CCompositePotential])
+@pytest.mark.parametrize("name", list(_missing_hessian_potentials()))
+def test_missing_hessian_raises(name, Composite):
+    """A missing Hessian must raise an error, not evaluate to zero"""
+    pot = _missing_hessian_potentials()[name]
+    if Composite is not None:
+        pot = Composite(disk=CANONICAL["MiyamotoNagaiPotential"], other=pot)
+
+    with pytest.raises(NotImplementedError):
+        pot.hessian([8.0, 1.0, 2.0] * u.kpc)
+
+
 def _check_spherical_against_quadrature(pot, radii):
     """Compare Phi(r) and dPhi/dr to direct quadrature of the density."""
     from scipy.integrate import quad

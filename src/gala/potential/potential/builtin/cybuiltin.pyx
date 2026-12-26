@@ -290,7 +290,6 @@ cdef class KuzminWrapper(CPotentialWrapper):
         self.cpotential.value[0] = <energyfunc>(kuzmin_value)
         self.cpotential.density[0] = <densityfunc>(kuzmin_density)
         self.cpotential.gradient[0] = <gradientfunc>(kuzmin_gradient)
-        self.cpotential.hessian[0] = <hessianfunc>(null_hessian)
 
 
 cdef class MiyamotoNagaiWrapper(CPotentialWrapper):
