@@ -2,6 +2,7 @@ import astropy.units as u
 import numpy as np
 import pytest
 import scipy.optimize as so
+from astropy.constants import G
 from astropy.coordinates import (
     Galactic,
     SphericalCosLatDifferential,
@@ -379,6 +380,25 @@ def test_guiding_radius():
 
     with pytest.warns(RuntimeWarning):
         orbit.guiding_radius()
+
+
+def test_guiding_radius_multiple_orbits():
+    pot = KeplerPotential(m=1.0, units=solarsystem)
+    pos = [[1, 2, 5.0], [0, 0, 0], [0, 0, 0.5]] * u.au
+    vel = [[0, 0, 0], [5.5, 4.0, 3.0], [0, 0.5, 0]] * u.au / u.yr
+    w0 = PhaseSpacePosition(pos=pos, vel=vel)
+    orbits = Hamiltonian(pot).integrate_orbit(
+        w0, dt=0.01, n_steps=2000, Integrator=DOPRI853Integrator
+    )
+
+    Rgs = orbits.guiding_radius()
+    assert Rgs.shape == (3,)
+
+    Lz = w0.angular_momentum()[2]
+    assert u.allclose(Rgs, Lz**2 / (G * u.Msun), rtol=1e-4)
+
+    for i in range(3):
+        assert u.allclose(Rgs[i], orbits[:, i].guiding_radius())
 
 
 def test_apocenter_pericenter_period():
