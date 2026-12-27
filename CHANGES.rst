@@ -64,6 +64,10 @@ Other New Features
 Bug fixes
 ---------
 
+- Fixed ``Orbit.energy()`` and ``Orbit.potential_energy()`` for time-dependent
+  potentials, which evaluated the potential at ``t=0`` for every point along the orbit
+  instead of at the orbit's times.
+
 - Fixed ``TimeInterpolatedPotential`` returning zero energy, gradient, and density
   after being pickled or deep-copied.
 
