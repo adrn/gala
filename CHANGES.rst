@@ -7,6 +7,9 @@ New Features
 Bug Fixes
 ---------
 
+- Fixed ``Orbit.guiding_radius()`` raising an error for objects that contain
+  more than one orbit.
+
 API Changes
 -----------
 

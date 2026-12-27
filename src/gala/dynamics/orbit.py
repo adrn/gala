@@ -581,7 +581,7 @@ class Orbit(PhaseSpacePosition):
             )
 
         R0s = np.atleast_1d(
-            np.mean(self.cylindrical.rho).decompose(potential.units).value
+            np.mean(self.cylindrical.rho, axis=0).decompose(potential.units).value
         )
         Lzs = self.angular_momentum()[2].decompose(potential.units).value
         mean_Lzs = np.atleast_1d(np.mean(Lzs, axis=0))
