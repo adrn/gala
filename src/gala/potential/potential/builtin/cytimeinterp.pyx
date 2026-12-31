@@ -294,7 +294,9 @@ cdef class TimeInterpolatedWrapper(CPotentialWrapper):
                 self.cpotential.value[0] = <energyfunc>time_interp_value
                 self.cpotential.gradient[0] = <gradientfunc>time_interp_gradient
                 self.cpotential.density[0] = <densityfunc>time_interp_density
-                self.cpotential.hessian[0] = <hessianfunc>time_interp_hessian
+                # Otherwise, keep the default that marks the Hessian as missing
+                if self.wrapped_potential._has_hessian():
+                    self.cpotential.hessian[0] = <hessianfunc>time_interp_hessian
 
             # Store interpolation state in the state pointer
             self.cpotential.state[0] = <void*>self.interp_state

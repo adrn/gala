@@ -7,6 +7,15 @@ New Features
 Bug Fixes
 ---------
 
+- ``hessian()`` now raises ``NotImplementedError``, as documented, for potentials
+  implemented in C that have no Hessian function (e.g., ``BurkertPotential``,
+  ``KuzminPotential``, ``LeeSutoTriaxialNFWPotential``, ``MultipolePotential``,
+  ``SCFPotential``, ``SphericalSplinePotential``), and for composite and time-interpolated
+  potentials that contain them. Previously, the missing Hessians were silently zero.
+  This also applies to functions that use the Hessian: ``ISMDiffusionWinter27``,
+  ``get_staeckel_fudge_delta()``, and ``find_actions_staeckel_fudge()`` when ``delta`` is
+  not specified.
+
 API Changes
 -----------
 
