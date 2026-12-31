@@ -253,3 +253,90 @@ class TestDirectNBody:
         )
         orbits = sim.integrate_orbit(dt=1.0 * u.Myr, t1=0, t2=100 * u.Myr)
         assert np.allclose(orbits.pos[0].xyz, w0.pos.xyz)
+
+    @pytest.mark.parametrize(
+        ("Integrator", "max_dE_rel", "max_pos_err_kpc", "min_order_ratio"),
+        [
+            (LeapfrogIntegrator, 5e-3, 3e-3, 3.5),
+            (Ruth4Integrator, 2e-6, 1e-5, 12.0),
+        ],
+    )
+    def test_directnbody_symplectic_conservation(
+        self, Integrator, max_dE_rel, max_pos_err_kpc, min_order_ratio
+    ):
+        from scipy.integrate import solve_ivp
+
+        from gala.potential import PlummerPotential
+
+        m1 = 1e10 * u.Msun
+        m2 = 2e10 * u.Msun
+        b = 0.5 * u.kpc
+        p1 = PlummerPotential(m=m1, b=b, units=galactic)
+        p2 = PlummerPotential(m=m2, b=b, units=galactic)
+
+        w0 = PhaseSpacePosition(
+            pos=np.array([[3.0, -1.5, 5.0], [0.0, 0.0, 2.0], [0.0, 0.0, -1.0]]) * u.kpc,
+            vel=np.array([[0.0, 0.0, 10.0], [60.0, -30.0, 40.0], [0.0, 0.0, 5.0]])
+            * u.km
+            / u.s,
+        )
+        nbody = DirectNBody(w0, particle_potentials=[p1, p2, None])
+        orbs_coarse = nbody.integrate_orbit(
+            dt=0.5 * u.Myr, n_steps=100, Integrator=Integrator
+        )
+        orbs = nbody.integrate_orbit(
+            dt=0.25 * u.Myr, n_steps=200, Integrator=Integrator
+        )
+
+        # 1. Newton's 3rd law: total linear momentum of the two massive bodies is conserved
+        m1_v = m1.to_value(u.Msun)
+        m2_v = m2.to_value(u.Msun)
+        P = m1_v * orbs[:, 0].v_xyz.to_value(u.km / u.s) + m2_v * orbs[
+            :, 1
+        ].v_xyz.to_value(u.km / u.s)
+        assert np.max(np.abs(P - P[:, :1])) < 1e-6
+
+        # 2. Total energy conservation
+        v1 = orbs[:, 0].v_xyz.decompose(galactic).value
+        v2 = orbs[:, 1].v_xyz.decompose(galactic).value
+        r12 = np.linalg.norm(
+            (orbs[:, 0].xyz - orbs[:, 1].xyz).decompose(galactic).value, axis=0
+        )
+        G_val = p1.G
+        b_val = b.to_value(u.kpc)
+        E = (
+            0.5 * m1_v * np.sum(v1**2, axis=0)
+            + 0.5 * m2_v * np.sum(v2**2, axis=0)
+            - G_val * m1_v * m2_v / np.sqrt(r12**2 + b_val**2)
+        )
+        assert np.max(np.abs(E - E[0]) / np.abs(E[0])) < max_dE_rel
+
+        # 3. Independent SciPy DOP853 oracle & convergence order (2nd for Leapfrog, 4th for Ruth4)
+        y0 = np.concatenate(
+            [
+                w0.xyz[:, 0].decompose(galactic).value,
+                w0.xyz[:, 1].decompose(galactic).value,
+                w0.v_xyz[:, 0].decompose(galactic).value,
+                w0.v_xyz[:, 1].decompose(galactic).value,
+            ]
+        )
+
+        def rhs(_t, y):
+            x1, x2, vv1, vv2 = y[0:3], y[3:6], y[6:9], y[9:12]
+            dx = x1 - x2
+            denom = (np.dot(dx, dx) + b_val**2) ** 1.5
+            a1 = -G_val * m2_v * dx / denom
+            a2 = G_val * m1_v * dx / denom
+            return np.concatenate([vv1, vv2, a1, a2])
+
+        sol = solve_ivp(rhs, (0.0, 50.0), y0, method="DOP853", rtol=1e-13, atol=1e-13)
+        pos_err_coarse = max(
+            np.max(np.abs(orbs_coarse[-1, 0].xyz.to_value(u.kpc) - sol.y[0:3, -1])),
+            np.max(np.abs(orbs_coarse[-1, 1].xyz.to_value(u.kpc) - sol.y[3:6, -1])),
+        )
+        pos_err_fine = max(
+            np.max(np.abs(orbs[-1, 0].xyz.to_value(u.kpc) - sol.y[0:3, -1])),
+            np.max(np.abs(orbs[-1, 1].xyz.to_value(u.kpc) - sol.y[3:6, -1])),
+        )
+        assert pos_err_fine < max_pos_err_kpc
+        assert pos_err_coarse / pos_err_fine > min_order_ratio
