@@ -7,6 +7,10 @@ New Features
 Bug Fixes
 ---------
 
+- Fixed saving potentials to YAML and orbits to HDF5, which dropped the ``origin`` and
+  ``R`` (rotation) of potentials, so that a loaded potential was centered on (0, 0, 0)
+  and unrotated.
+
 API Changes
 -----------
 

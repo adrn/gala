@@ -6,6 +6,7 @@ import astropy.units as u
 import numpy as np
 import pytest
 from gala._cconfig import GSL_ENABLED
+from scipy.spatial.transform import Rotation
 
 from gala.potential import (
     CCompositePotential,
@@ -13,6 +14,7 @@ from gala.potential import (
     IsochronePotential,
     KeplerPotential,
     LM10Potential,
+    MiyamotoNagaiPotential,
     SCFPotential,
 )
 from gala.potential.potential.io import load, save
@@ -141,3 +143,36 @@ def test_read_write_SCF(tmpdir):
     potential = SCFPotential(100, 1, np.zeros((4, 3, 2)), np.zeros((4, 3, 2)))
     save(potential, tmp_filename)
     p = load(tmp_filename)
+
+
+@pytest.mark.parametrize("units", [galactic, DimensionlessUnitSystem()])
+def test_write_origin_rotation(tmpdir, units):
+    tmp_filename = str(tmpdir.join("potential.yml"))
+
+    R = Rotation.from_euler("zxz", [30.0, 50.0, 70.0], degrees=True)
+    disk = MiyamotoNagaiPotential(
+        m=1.0, a=3.0, b=0.3, origin=[5.0, -2.0, 1.0], R=R, units=units
+    )
+    halo = KeplerPotential(m=10.0, origin=[-1.0, 0.0, 0.5], units=units)
+    q = [8.0, 1.0, 2.0]
+
+    for potential in [
+        disk,
+        halo,
+        CCompositePotential(disk=disk, halo=halo),
+        CompositePotential(disk=disk, halo=halo),
+    ]:
+        save(potential, tmp_filename)
+        p = load(tmp_filename)
+        assert u.allclose(p.energy(q), potential.energy(q))
+        assert u.allclose(p.gradient(q), potential.gradient(q))
+
+
+def test_write_custom_composite_origin(tmpdir):
+    tmp_filename = str(tmpdir.join("potential.yml"))
+
+    potential = LM10Potential(disk={"origin": [1000.0, 0.0, 0.0] * u.pc})
+    save(potential, tmp_filename)
+    p = load(tmp_filename)
+    assert u.allclose(p["disk"].origin, [1.0, 0.0, 0.0])
+    assert u.allclose(p.energy([4.0, 0, 0]), potential.energy([4.0, 0, 0]))

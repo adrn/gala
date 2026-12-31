@@ -185,9 +185,20 @@ def _to_dict_help(potential):
     if not isinstance(potential.units, DimensionlessUnitSystem):
         d["units"] = {str(k): str(v) for k, v in potential.units.to_dict().items()}
 
-    if len(potential.parameters) > 0:
-        params = _pack_params(potential.parameters)
-        d["parameters"] = params
+    params = dict(potential.parameters)
+
+    # The origin and rotation are passed to the initializer like parameters are, but
+    # they are not in potential.parameters
+    origin = getattr(potential, "origin", None)
+    if origin is not None and np.any(origin != 0):
+        if not isinstance(potential.units, DimensionlessUnitSystem):
+            origin = origin * potential.units["length"]
+        params["origin"] = origin
+    if potential.R is not None:
+        params["R"] = potential.R
+
+    if len(params) > 0:
+        d["parameters"] = _pack_params(params)
 
     if potential._extra_serialize_args:
         d["extra_args"] = {}
