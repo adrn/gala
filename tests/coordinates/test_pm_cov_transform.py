@@ -5,7 +5,7 @@ import astropy.units as u
 import numpy as np
 import pytest
 
-from gala.coordinates import OrphanKoposov19, transform_pm_cov
+from gala.coordinates import GreatCircleICRSFrame, OrphanKoposov19, transform_pm_cov
 
 this_path = Path(__file__).parent
 
@@ -99,3 +99,89 @@ def test_transform_correctness(to_frame):
         assert np.allclose(
             np.sort(np.linalg.eigvals(cov[i])), np.sort(np.linalg.eigvals(cov_trans))
         )
+
+
+def _fd_pm_jacobian(c_in, to_frame, eps=1e-5):
+    """Independent Astropy finite-difference Jacobian d(pm_out)/d(pm_in)."""
+    J = np.zeros((2, 2))
+    base = c_in.spherical.without_differentials()
+    for j in range(2):
+        dp = [0.0, 0.0]
+        dp[j] = eps
+        diff_p = coord.SphericalCosLatDifferential(
+            d_lon_coslat=dp[0] * u.mas / u.yr,
+            d_lat=dp[1] * u.mas / u.yr,
+            d_distance=0 * u.km / u.s,
+        )
+        diff_m = coord.SphericalCosLatDifferential(
+            d_lon_coslat=-dp[0] * u.mas / u.yr,
+            d_lat=-dp[1] * u.mas / u.yr,
+            d_distance=0 * u.km / u.s,
+        )
+        cp = c_in.frame.realize_frame(base.with_differentials(diff_p)).transform_to(
+            to_frame
+        )
+        cm = c_in.frame.realize_frame(base.with_differentials(diff_m)).transform_to(
+            to_frame
+        )
+        scl_p = cp.spherical.differentials["s"].represent_as(
+            coord.SphericalCosLatDifferential, cp.spherical
+        )
+        scl_m = cm.spherical.differentials["s"].represent_as(
+            coord.SphericalCosLatDifferential, cm.spherical
+        )
+        J[0, j] = (
+            ((scl_p.d_lon_coslat - scl_m.d_lon_coslat) / (2 * eps * u.mas / u.yr))
+            .decompose()
+            .value
+        )
+        J[1, j] = (
+            ((scl_p.d_lat - scl_m.d_lat) / (2 * eps * u.mas / u.yr)).decompose().value
+        )
+    return J
+
+
+@pytest.mark.parametrize(
+    ("from_frame", "to_frame"),
+    [
+        (
+            GreatCircleICRSFrame.from_pole_ra0(
+                pole=coord.SkyCoord(ra=120 * u.deg, dec=35 * u.deg), ra0=45 * u.deg
+            ),
+            coord.ICRS(),
+        ),
+        (
+            GreatCircleICRSFrame.from_pole_ra0(
+                pole=coord.SkyCoord(ra=120 * u.deg, dec=35 * u.deg), ra0=45 * u.deg
+            ),
+            coord.Galactic(),
+        ),
+        (sky_offset_frame, coord.ICRS()),
+        (sky_offset_frame, coord.Galactic()),
+        (coord.FK5(equinox="J1950"), coord.ICRS()),
+        (coord.FK5(equinox="J1950"), coord.FK5(equinox="J2000")),
+        (coord.ICRS(), coord.ICRS()),
+    ],
+)
+def test_transform_from_parameterized_and_same_frame(from_frame, to_frame):
+    c_icrs = coord.SkyCoord(
+        ra=[123.0, 210.0] * u.deg,
+        dec=[45.0, -20.0] * u.deg,
+        distance=[1.0, 2.0] * u.kpc,
+    )
+    c_in = c_icrs.transform_to(from_frame)
+    cov = np.array(
+        [
+            [[2.5, 0.8], [0.8, 1.3]],
+            [[1.1, -0.4], [-0.4, 3.2]],
+        ]
+    )
+
+    cov_scalar = transform_pm_cov(c_in[0], cov[0], to_frame)
+    J0 = _fd_pm_jacobian(c_in[0], to_frame)
+    assert np.allclose(cov_scalar, J0 @ cov[0] @ J0.T, atol=1e-10, rtol=1e-10)
+
+    cov_arr = transform_pm_cov(c_in, cov, to_frame)
+    for i in range(len(c_in)):
+        Ji = _fd_pm_jacobian(c_in[i], to_frame)
+        assert np.allclose(cov_arr[i], Ji @ cov[i] @ Ji.T, atol=1e-10, rtol=1e-10)
