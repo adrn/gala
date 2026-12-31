@@ -177,6 +177,8 @@ class PotentialBase(CommonBase, metaclass=abc.ABCMeta):
 
         for k in ["units", "origin", "R"]:
             v = getattr(self, k)
+            if k == "origin" and not isinstance(self.units, DimensionlessUnitSystem):
+                v = v * self.units["length"]
             kwargs.setdefault(k, pycopy.copy(v))
 
         return self.__class__(**kwargs)
@@ -1243,9 +1245,12 @@ class PotentialBase(CommonBase, metaclass=abc.ABCMeta):
             for k, v in self.parameters.items()
             if k not in self.parameter_is_default
         }
-        PotentialBase.__init__(
-            pot, origin=self.origin, R=self.R, units=units, **parameters
+        origin = (
+            self.origin
+            if isinstance(self.units, DimensionlessUnitSystem)
+            else self.origin * self.units["length"]
         )
+        PotentialBase.__init__(pot, origin=origin, R=self.R, units=units, **parameters)
 
         return pot
 
