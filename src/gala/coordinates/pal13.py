@@ -95,4 +95,4 @@ def pal13_to_icrs():
     """Compute the transformation from heliocentric Pal 13 coordinates to
     spherical Galactic.
     """
-    return icrs_to_pal13()
+    return icrs_to_pal13().T
