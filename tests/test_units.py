@@ -10,7 +10,12 @@ import numpy as np
 import pytest
 from astropy.constants import G, c
 
-from gala.units import DimensionlessUnitSystem, SimulationUnitSystem, UnitSystem
+from gala.units import (
+    DimensionlessUnitSystem,
+    SimulationUnitSystem,
+    UnitSystem,
+    galactic,
+)
 
 
 def test_create():
@@ -100,6 +105,14 @@ def test_compare():
 
     assert usys1 != usys3
     assert usys3 != usys1
+
+
+def test_compare_extra_unit():
+    # one system has a unit that the other can't express in its core units
+    usys = UnitSystem(u.kpc, u.Myr, u.Msun, u.radian, u.K)
+
+    assert usys != galactic
+    assert galactic != usys
 
 
 def test_pickle(tmpdir):
