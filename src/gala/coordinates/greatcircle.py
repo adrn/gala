@@ -97,7 +97,6 @@ def pole_from_endpoints(coord1, coord2):
         The coordinates of the pole.
     """
     cart1 = coord1.cartesian.without_differentials()
-    cart2 = coord2.cartesian.without_differentials()
     if isinstance(coord1, coord.SkyCoord):
         frame1 = coord1.frame
     elif isinstance(coord1, coord.BaseCoordinateFrame):
@@ -110,6 +109,7 @@ def pole_from_endpoints(coord1, coord2):
     c1 = cart1 / cart1.norm()
 
     coord2 = coord2.transform_to(frame1)
+    cart2 = coord2.cartesian.without_differentials()
     c2 = cart2 / cart2.norm()
 
     pole = c1.cross(c2)
@@ -133,7 +133,6 @@ def sph_midpoint(coord1, coord2):
         The coordinates of the spherical midpoint.
     """
     cart1 = coord1.cartesian.without_differentials()
-    cart2 = coord2.cartesian.without_differentials()
     if isinstance(coord1, coord.SkyCoord):
         frame1 = coord1.frame
     elif isinstance(coord1, coord.BaseCoordinateFrame):
@@ -146,6 +145,7 @@ def sph_midpoint(coord1, coord2):
     c1 = cart1 / cart1.norm()
 
     coord2 = coord2.transform_to(frame1)
+    cart2 = coord2.cartesian.without_differentials()
     c2 = cart2 / cart2.norm()
 
     midpt = 0.5 * (c1 + c2)
