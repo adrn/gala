@@ -2,11 +2,13 @@ import astropy.units as u
 import numpy as np
 import pytest
 import scipy.optimize as so
+from astropy.constants import G
 from astropy.coordinates import (
     Galactic,
     SphericalCosLatDifferential,
     SphericalRepresentation,
 )
+from gala._cconfig import GSL_ENABLED
 
 from gala._optional_deps import HAS_GALPY, HAS_H5PY
 from gala.dynamics import Orbit, PhaseSpacePosition, combine
@@ -19,6 +21,7 @@ from gala.potential import (
     LogarithmicPotential,
     NFWPotential,
     StaticFrame,
+    TimeInterpolatedPotential,
 )
 from gala.units import galactic, solarsystem
 from gala.util import GalaDeprecationWarning
@@ -338,6 +341,36 @@ def test_energy(rng):
     o = Orbit(pos=x, vel=v, potential=p, frame=StaticFrame(galactic))
     o.potential_energy()
     o.energy()
+
+
+@pytest.mark.skipif(not GSL_ENABLED, reason="requires GSL")
+def test_energy_time_dependent():
+    # Point mass that grows linearly in time: m(t) = m0 * (1 + t / t_max)
+    m0 = 1e11 * u.Msun
+    t_max = 1000 * u.Myr
+    pot = TimeInterpolatedPotential(
+        KeplerPotential,
+        time_knots=[0, 1000] * u.Myr,
+        m=[1, 2] * m0,
+        interpolation_method="linear",
+        units=galactic,
+    )
+    w0 = PhaseSpacePosition(
+        pos=[[8, 12], [0, 0], [0, 1]] * u.kpc,
+        vel=[[0, 20], [230, 200], [10, 0]] * u.km / u.s,
+    )
+    orbits = pot.integrate_orbit(w0, dt=1.0, n_steps=1000)
+
+    for orbit in [orbits, orbits[:, 0]]:
+        t = orbit.t if orbit.norbits == 1 else orbit.t[:, None]
+        r = np.sqrt(orbit.x**2 + orbit.y**2 + orbit.z**2)
+        PE = -G * m0 * (1 + t / t_max) / r
+        KE = 0.5 * (orbit.v_x**2 + orbit.v_y**2 + orbit.v_z**2)
+
+        assert u.allclose(orbit.potential_energy(), PE, rtol=1e-8)
+        assert u.allclose(orbit.potential_energy(pot), PE, rtol=1e-8)
+        assert u.allclose(orbit.energy(), KE + PE, rtol=1e-8)
+        assert u.allclose(orbit.energy(pot), KE + PE, rtol=1e-8)
 
 
 def test_angular_momentum(rng):

@@ -337,13 +337,26 @@ class Orbit(PhaseSpacePosition):
     # Computed dynamical quantities
     #
 
+    def _get_eval_times(self):
+        """
+        One time for each position in the orbit(s), for evaluating time-dependent
+        potentials.
+        """
+        if self.t is None:
+            return 0.0
+        t = self.t.reshape(-1, *[1] * (len(self.shape) - 1))
+        return np.broadcast_to(t, self.shape, subok=True)
+
     def potential_energy(self, potential=None):
         r"""
         The potential energy *per unit mass*:
 
         .. math::
 
-            E_\Phi = \Phi(\boldsymbol{q})
+            E_\Phi = \Phi(\boldsymbol{q}, t)
+
+        For a time-dependent potential, this is evaluated at the time of each
+        point along the orbit (or at ``t=0`` if the orbit has no time array).
 
         Returns
         -------
@@ -357,11 +370,14 @@ class Orbit(PhaseSpacePosition):
         if potential is None:
             potential = self.hamiltonian.potential
 
-        return super().potential_energy(potential)
+        return potential.energy(self, t=self._get_eval_times())
 
     def energy(self, hamiltonian=None):
         r"""
         The total energy *per unit mass*:
+
+        For a time-dependent potential, this is evaluated at the time of each
+        point along the orbit (or at ``t=0`` if the orbit has no time array).
 
         Parameters
         ----------
@@ -387,7 +403,7 @@ class Orbit(PhaseSpacePosition):
 
             hamiltonian = Hamiltonian(hamiltonian)
 
-        return hamiltonian(self)
+        return hamiltonian.energy(self, t=self._get_eval_times())
 
     def _max_helper(self, arr, approximate=False):
         """
